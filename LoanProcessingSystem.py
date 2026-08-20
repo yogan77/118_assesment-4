@@ -1,66 +1,137 @@
-import math
-
-class LoanProcessingSystem:
-    def __init__(self, customer_id: str, age: int, monthly_salary: float, 
-                 existing_loan_amount: float, credit_score: int, 
-                 employment_type: str, requested_loan_amount: float, loan_tenure_months: int):
+def calculate_loan_eligibility(
+    customer_id: str,
+    age: int,
+    monthly_salary: float,
+    existing_loan_amount: float,  # Treated as total monthly debt/EMI obligations
+    credit_score: int,
+    employment_type: str,
+    requested_loan_amount: float,
+    loan_tenure_years: int
+) -> dict:
+    """
+    Evaluates loan underwriting requirements using standard financial formulas.
+    Returns: DTI, Eligible Amount, Interest Rate, EMI, and Approval Status.
+    """
+    
+    # 1. Base Eligibility Filters (Age & Credit Boundaries)
+    if age < 21 or age > 65:
+        pre_dti = round((existing_loan_amount / monthly_salary) * 100, 2) if monthly_salary > 0 else 100.0
+        return {
+            "Debt-to-Income Ratio (%)": pre_dti,
+            "Eligible Loan Amount": 0.0,
+            "Interest Rate (% p.a.)": 0.0,
+            "EMI": 0.0,
+            "Approval Status": "Rejected (Age must be between 21 and 65)"
+        }
         
-        self.customer_id = customer_id
-        self.age = age
-        self.monthly_salary = monthly_salary
-        self.existing_loan_amount = existing_loan_amount
-        self.credit_score = credit_score
-        self.employment_type = employment_type  # "Salaried" or "Self-Employed"
-        self.requested_loan_amount = requested_loan_amount
-        self.loan_tenure_months = loan_tenure_months
+    if credit_score < 300 or credit_score > 850:
+        pre_dti = round((existing_loan_amount / monthly_salary) * 100, 2) if monthly_salary > 0 else 100.0
+        return {
+            "Debt-to-Income Ratio (%)": pre_dti,
+            "Eligible Loan Amount": 0.0,
+            "Interest Rate (% p.a.)": 0.0,
+            "EMI": 0.0,
+            "Approval Status": "Rejected (Invalid Credit Score range)"
+        }
 
-        # Calculated Properties
-        self.debt_to_income_ratio = 0.0
-        self.eligible_loan_amount = 0.0
-        self.interest_rate = 0.0
-        self.emi = 0.0
-        self.status = "Pending"
+    # 2. Calculate Debt-to-Income (DTI) Ratio
+    if monthly_salary <= 0:
+        return {
+            "Debt-to-Income Ratio (%)": 100.0,
+            "Eligible Loan Amount": 0.0,
+            "Interest Rate (% p.a.)": 0.0,
+            "EMI": 0.0,
+            "Approval Status": "Rejected (Monthly salary must be greater than 0)"
+        }
         
-        self._validate_inputs()
+    dti_ratio = (existing_loan_amount / monthly_salary) * 100
 
-    def _validate_inputs(self):
-        """Validates critical business rule boundaries during object setup."""
-        if self.age < 18 or self.age > 65:
-            raise ValueError("Invalid age limits: Must be between 18 and 65.")
-        if self.monthly_salary <= 0:
-            raise ValueError("Invalid salary: Must be a positive amount.")
-        if not (300 <= self.credit_score <= 850):
-            raise ValueError("Invalid credit score: Must be between 300 and 850.")
-        if self.loan_tenure_months <= 0:
-            raise ValueError("Tenure must be positive.")
+    # Auto-rejection threshold for high risk profile
+    if dti_ratio > 50.0 or credit_score < 600:
+        return {
+            "Debt-to-Income Ratio (%)": round(dti_ratio, 2),
+            "Eligible Loan Amount": 0.0,
+            "Interest Rate (% p.a.)": 0.0,
+            "EMI": 0.0,
+            "Approval Status": "Rejected (High DTI or Poor Credit Score)"
+        }
 
-    def process_loan(self):
-        """Executes banking calculations and decides validation status."""
-        # 1. Base Interest Rate Determination
-        if self.credit_score < 600:
-            self.status = "Rejected (Poor Credit Score)"
-            return
-        elif self.credit_score < 700:
-            self.interest_rate = 0.12  # 12% APR
-        else:
-            self.interest_rate = 0.085  # 8.5% APR
+    # 3. Determine Interest Rate based on Credit Risk Pricing
+    if credit_score >= 750:
+        base_rate = 8.5
+    elif credit_score >= 700:
+        base_rate = 10.0
+    elif credit_score >= 600:
+        base_rate = 12.5
+    else:
+        base_rate = 15.0
 
-        # 2. Maximum Credit Limit Assignment
-        self.eligible_loan_amount = self.monthly_salary * 20
+    # Apply employment profile risk markup
+    emp_type_clean = employment_type.strip().lower()
+    if emp_type_clean == "self-employed":
+        base_rate += 1.5
+    elif emp_type_clean != "salaried":
+        base_rate += 2.5  # Higher risk markup for freelance/other structures
 
-        # 3. Standard Amortization EMI Calculation Formula
-        monthly_rate = self.interest_rate / 12
-        self.emi = (self.requested_loan_amount * monthly_rate * math.pow(1 + monthly_rate, self.loan_tenure_months)) / \
-                   (math.pow(1 + monthly_rate, self.loan_tenure_months) - 1)
+    annual_interest_rate = base_rate
+    monthly_interest_rate = (annual_interest_rate / 12) / 100
+    total_months = loan_tenure_years * 12
 
-        # 4. Debt-To-Income Processing
-        existing_monthly_obligations = self.existing_loan_amount * 0.02
-        self.debt_to_income_ratio = (existing_monthly_obligations + self.emi) / self.monthly_salary
+    # 4. Calculate Maximum Eligible Loan Amount (FOIR Method)
+    # Total combined debt cannot exceed 60% of monthly salary
+    max_total_emi_allowed = monthly_salary * 0.60
+    max_new_emi_allowed = max_total_emi_allowed - existing_loan_amount
 
-        # 5. Dynamic Rules Matrix Enforcement
-        if self.requested_loan_amount > self.eligible_loan_amount:
-            self.status = "Rejected (Exceeds Eligible Amount)"
-        elif self.debt_to_income_ratio > 0.50:
-            self.status = "Rejected (High Debt-To-Income)"
-        else:
-            self.status = "Approved"
+    if max_new_emi_allowed <= 0:
+        return {
+            "Debt-to-Income Ratio (%)": round(dti_ratio, 2),
+            "Eligible Loan Amount": 0.0,
+            "Interest Rate (% p.a.)": round(annual_interest_rate, 2),
+            "EMI": 0.0,
+            "Approval Status": "Rejected (Insufficient disposable income for new debt)"
+        }
+
+    # Present value of an annuity formula to find the maximum possible loan principal
+    max_eligible_loan = max_new_emi_allowed * ((1 + monthly_interest_rate)**total_months - 1) / (monthly_interest_rate * (1 + monthly_interest_rate)**total_months)
+    
+    # Cap eligibility at the user's requested amount
+    eligible_loan_amount = min(requested_loan_amount, max_eligible_loan)
+
+    # 5. Calculate Final EMI for the eligible principal
+    if eligible_loan_amount > 0:
+        emi = eligible_loan_amount * monthly_interest_rate * ((1 + monthly_interest_rate)**total_months) / (((1 + monthly_interest_rate)**total_months) - 1)
+        status = "Approved"
+    else:
+        eligible_loan_amount = 0.0
+        emi = 0.0
+        status = "Rejected (Calculated eligibility fell below minimum system thresholds)"
+
+    return {
+        "Debt-to-Income Ratio (%)": round(dti_ratio, 2),
+        "Eligible Loan Amount": round(eligible_loan_amount, 2),
+        "Interest Rate (% p.a.)": round(annual_interest_rate, 2),
+        "EMI": round(emi, 2),
+        "Approval Status": status
+    }
+
+
+# ==========================================
+# EXAMPLE EXECUTION RUN
+# ==========================================
+if __name__ == "__main__":
+    print("--- Running Application Pipeline ---")
+    
+    output = calculate_loan_eligibility(
+        customer_id="CUST-88391",
+        age=34,
+        monthly_salary=60000.0,
+        existing_loan_amount=12000.0,
+        credit_score=765,
+        employment_type="Salaried",
+        requested_loan_amount=500000.0,
+        loan_tenure_years=5
+    )
+    
+    for metric, value in output.items():
+        print(f"{metric}: {value}")
+
