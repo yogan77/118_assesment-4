@@ -1,171 +1,151 @@
-import unittest
+public class LoanProcessingQA {
 
-# ==========================================
-# ⚙️ UNDER TEST: UNDERWRITING FUNCTION
-# ==========================================
-def calculate_loan_eligibility(
-    customer_id: str,
-    age: int,
-    monthly_salary: float,
-    existing_loan_amount: float, 
-    credit_score: int,
-    employment_type: str,
-    requested_loan_amount: float,
-    loan_tenure_years: int
-) -> dict:
-    """Evaluates underwriting criteria and returns financial metrics or errors."""
-    # Data Type Exception Handling
-    if not isinstance(age, int) or not isinstance(credit_score, int):
-        raise TypeError("Age and Credit Score must be integers.")
-    if not all(isinstance(x, (int, float)) for x in [monthly_salary, existing_loan_amount, requested_loan_amount, loan_tenure_years]):
-        raise TypeError("Salary, existing loans, requested amount, and tenure must be numeric values.")
-    if not isinstance(customer_id, str) or not isinstance(employment_type, str):
-        raise TypeError("Customer ID and Employment Type must be strings.")
+    public static void main(String[] args) {
+        System.out.println("=================================================");
+        System.out.println("   RUNNING LOAN PROCESSING SYSTEM QA SUITE       ");
+        System.out.println("=================================================\n");
 
-    # Boundary check for Invalid Salary
-    if monthly_salary <= 0:
-        return {
-            "DTI": 100.0, "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (Invalid salary value)"
-        }
+        testAgeBoundaries();
+        testInvalidSalary();
+        testPoorCreditScore();
+        testExistingLoanExceedingThreshold();
+        testHighDebtToIncomeRatio();
+        testDifferentEmploymentCategories();
+        testBoundaryLoanAmounts();
+        testEmiCalculationAccuracy();
+        testInvalidInputHandling();
+        testExceptionHandling();
 
-    dti_ratio = (existing_loan_amount / monthly_salary) * 100
-
-    # Minimum / Maximum Age Boundary Validation
-    if age < 21 or age > 65:
-        return {
-            "DTI": round(dti_ratio, 2), "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (Age out of bounds)"
-        }
-
-    # Invalid and Poor Credit Score Verification
-    if credit_score < 300 or credit_score > 850:
-        return {
-            "DTI": round(dti_ratio, 2), "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (Invalid credit score)"
-        }
-    if credit_score < 600:
-        return {
-            "DTI": round(dti_ratio, 2), "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (Poor credit score)"
-        }
-
-    # Threshold Check: High DTI or Existing loan exceeding safety margin (e.g. 55% threshold)
-    if dti_ratio > 55.0:
-        return {
-            "DTI": round(dti_ratio, 2), "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (High debt-to-income ratio)"
-        }
-
-    # Risk pricing based on Employment Category
-    emp = employment_type.strip().lower()
-    if emp == "salaried":
-        rate = 10.0
-    elif emp == "self-employed":
-        rate = 12.0
-    elif emp == "freelance":
-        rate = 14.0
-    else:
-        return {
-            "DTI": round(dti_ratio, 2), "Eligible Amount": 0.0, "Rate": 0.0, "EMI": 0.0,
-            "Status": "Rejected (Invalid employment category)"
-        }
-
-    # Boundary Loan Amounts Calculation
-    max_emi_pool = (monthly_salary * 0.55) - existing_loan_amount
-    r_monthly = (rate / 12) / 100
-    n_months = loan_tenure_years * 12
-
-    max_loan_allowed = max_emi_pool * ((1 + r_monthly)**n_months - 1) / (r_monthly * (1 + r_monthly)**n_months)
-    eligible_amount = max(0.0, min(requested_loan_amount, max_loan_allowed))
-
-    # EMI Formula accuracy setup
-    if eligible_amount > 0:
-        emi = eligible_amount * r_monthly * ((1 + r_monthly)**n_months) / (((1 + r_monthly)**n_months) - 1)
-        status = "Approved"
-    else:
-        emi = 0.0
-        status = "Rejected (Zero loan capacity)"
-
-    return {
-        "DTI": round(dti_ratio, 2),
-        "Eligible Amount": round(eligible_amount, 2),
-        "Rate": round(rate, 2),
-        "EMI": round(emi, 2),
-        "Status": status
+        System.out.println("\n=================================================");
+        System.out.println("            ALL QA TESTS COMPLETED               ");
+        System.out.println("=================================================");
     }
 
+    private static void testAgeBoundaries() {
+        System.out.print("Test 1: Minimum/Maximum Age Boundary -> ");
+        try {
+            // Valid lower bound
+            new LoanProcessingSystem("C01", 18, 5000, 0, 750, "Salaried", 10000, 12);
+            // Valid upper bound
+            new LoanProcessingSystem("C02", 65, 5000, 0, 750, "Salaried", 10000, 12);
+            
+            // Out of bounds checks
+            try {
+                new LoanProcessingSystem("C03", 17, 5000, 0, 750, "Salaried", 10000, 12);
+                System.out.println("FAILED (Allowed under-age application)");
+                return;
+            } catch (IllegalArgumentException e) {}
 
-# ==========================================
-# 🧪 QA AUTOMATED UNIT TESTS
-# ==========================================
-class TestLoanUnderwritingEngine(unittest.TestCase):
+            try {
+                new LoanProcessingSystem("C04", 66, 5000, 0, 750, "Salaried", 10000, 12);
+                System.out.println("FAILED (Allowed over-age application)");
+                return;
+            } catch (IllegalArgumentException e) {}
 
-    def test_age_boundaries(self):
-        """Validates minimum and maximum age constraints."""
-        # Under minimum age boundary
-        res_young = calculate_loan_eligibility("C01", 20, 50000, 5000, 750, "Salaried", 100000, 3)
-        self.assertIn("Rejected", res_young["Status"])
+            System.out.println("PASSED");
+        } catch (Exception e) {
+            System.out.println("FAILED with unexpected error: " + e.getMessage());
+        }
+    }
+
+    private static void testInvalidSalary() {
+        System.out.print("Test 2: Invalid Salary handling -> ");
+        try {
+            new LoanProcessingSystem("C05", 30, -100, 0, 700, "Salaried", 5000, 12);
+            System.out.println("FAILED (Accepted negative salary)");
+        } catch (IllegalArgumentException e) {
+            System.out.println("PASSED");
+        }
+    }
+
+    private static void testPoorCreditScore() {
+        System.out.print("Test 3: Poor Credit Score Rejection -> ");
+        LoanProcessingSystem system = new LoanProcessingSystem("C06", 30, 6000, 0, 450, "Salaried", 5000, 12);
+        if (system.getApprovalStatus().contains("Rejected")) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED (Approved bad credit application)");
+        }
+    }
+
+    private static void testExistingLoanExceedingThreshold() {
+        System.out.print("Test 4: Existing Loan Exceeding Threshold -> ");
+        // Salary = 2000, Limit threshold is 40x salary = 80,000. Existing = 90,000.
+        LoanProcessingSystem system = new LoanProcessingSystem("C07", 35, 2000, 90000, 750, "Salaried", 5000, 12);
+        if (system.getApprovalStatus().contains("Exceeds Safe Threshold") || system.getApprovalStatus().contains("Rejected")) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED");
+        }
+    }
+
+    private static void testHighDebtToIncomeRatio() {
+        System.out.print("Test 5: High Debt-to-Income Ratio -> ");
+        // Salary = 2000. Existing Loan = 60,000. Estimated existing EMI (2%) = 1200. DTI = 1200/2000 = 60% (> 50%)
+        LoanProcessingSystem system = new LoanProcessingSystem("C08", 35, 2000, 60000, 750, "Salaried", 2000, 12);
+        if (system.getApprovalStatus().contains("Debt-To-Income") || system.getDebtToIncomeRatio() > 50) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED");
+        }
+    }
+
+    private static void testDifferentEmploymentCategories() {
+        System.out.print("Test 6: Different Employment Categories (Rate Premium) -> ");
+        LoanProcessingSystem salaried = new LoanProcessingSystem("C09", 28, 5000, 0, 780, "Salaried", 10000, 12);
+        LoanProcessingSystem selfEmployed = new LoanProcessingSystem("C10", 28, 5000, 0, 780, "Self-Employed", 10000, 12);
+
+        if (selfEmployed.getInterestRate() > salaried.getInterestRate()) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED (Risk premium not applied to Self-Employed category)");
+        }
+    }
+
+    private static void testBoundaryLoanAmounts() {
+        System.out.print("Test 7: Boundary Loan Amounts -> ");
+        // Eligible capacity calculation check: Salary 5000 * 20 = 100,000 maximum boundary.
+        LoanProcessingSystem safeBound = new LoanProcessingSystem("C11", 40, 5000, 0, 800, "Salaried", 99000, 24);
+        LoanProcessingSystem unsafeBound = new LoanProcessingSystem("C12", 40, 5000, 0, 800, "Salaried", 101000, 24);
+
+        if (safeBound.getApprovalStatus().equals("Approved") && unsafeBound.getApprovalStatus().contains("Exceeds")) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED");
+        }
+    }
+
+    private static void testEmiCalculationAccuracy() {
+        System.out.print("Test 8: EMI Calculation Accuracy -> ");
+        // Principal = 10000, Rate = 7.5% annually (0.625% monthly), Tenure = 12 months
+        LoanProcessingSystem system = new LoanProcessingSystem("C13", 25, 6000, 0, 800, "Salaried", 10000, 12);
+        double expectedEmi = 867.57; // Mathematically verified standard reducing balance return
         
-        # Upper max age boundary
-        res_old = calculate_loan_eligibility("C02", 66, 50000, 5000, 750, "Salaried", 100000, 3)
-        self.assertIn("Rejected", res_old["Status"])
+        if (Math.abs(system.getEmi() - expectedEmi) < 1.0) {
+            System.out.println("PASSED");
+        } else {
+            System.out.println("FAILED (Expected ~" + expectedEmi + " but got " + system.getEmi() + ")");
+        }
+    }
 
-    def test_invalid_salary(self):
-        """Verifies handling of zero or negative income statements."""
-        res_zero = calculate_loan_eligibility("C03", 30, 0, 5000, 750, "Salaried", 100000, 3)
-        self.assertIn("Rejected", res_zero["Status"])
-        
-        res_neg = calculate_loan_eligibility("C04", 30, -2500, 5000, 750, "Salaried", 100000, 3)
-        self.assertIn("Rejected", res_neg["Status"])
+    private static void testInvalidInputHandling() {
+        System.out.print("Test 9: Invalid Input Handling (Blank ID Check) -> ");
+        try {
+            new LoanProcessingSystem("   ", 25, 4000, 0, 700, "Salaried", 5000, 12);
+            System.out.println("FAILED (Accepted whitespace/blank customer ID)");
+        } catch (IllegalArgumentException e) {
+            System.out.println("PASSED");
+        }
+    }
 
-    def test_poor_credit_score(self):
-        """Ensures applicants with poor credit metrics are filtered out."""
-        res_poor = calculate_loan_eligibility("C05", 35, 60000, 10000, 520, "Salaried", 200000, 5)
-        self.assertIn("Poor credit score", res_poor["Status"])
-
-    def test_high_debt_to_income_and_thresholds(self):
-        """Checks handling of existing obligations exceeding system thresholds."""
-        # Existing EMI is 35,000 on a 50,000 salary -> 70% DTI
-        res_high_dti = calculate_loan_eligibility("C06", 40, 50000, 35000, 780, "Salaried", 50000, 2)
-        self.assertGreater(res_high_dti["DTI"], 55.0)
-        self.assertIn("High debt-to-income ratio", res_high_dti["Status"])
-
-    def test_employment_categories(self):
-        """Verifies risk-pricing differences across employment models."""
-        res_sal = calculate_loan_eligibility("C07", 28, 100000, 0, 800, "Salaried", 100000, 5)
-        res_self = calculate_loan_eligibility("C08", 28, 100000, 0, 800, "Self-Employed", 100000, 5)
-        
-        self.assertEqual(res_sal["Rate"], 10.0)
-        self.assertEqual(res_self["Rate"], 12.0)
-
-    def test_boundary_loan_amounts(self):
-        """Tests calculation constraints on massive requested amounts."""
-        # Salary allows a small loan, but user asks for 99,000,000
-        res = calculate_loan_eligibility("C09", 35, 40000, 5000, 720, "Salaried", 99000000, 3)
-        self.assertLess(res["Eligible Amount"], 99000000)
-        self.assertGreater(res["Eligible Amount"], 0.0)
-
-    def test_emi_calculation_accuracy(self):
-        """Asserts exact mathematical correctness of the compound EMI formula."""
-        # Fixed deterministic scenario
-        res = calculate_loan_eligibility("C10", 30, 100000, 0, 800, "Salaried", 100000, 1)
-        # Principal = 100,000, Rate = 10% annual (0.008333 monthly), Months = 12
-        # Target EMI should be exactly ~8791.59
-        self.assertAlmostEqual(res["EMI"], 8791.59, places=1)
-
-    def test_invalid_input_handling(self):
-        """Ensures clear workflow flags for unrecognized structural inputs."""
-        res = calculate_loan_eligibility("C11", 30, 60000, 0, 750, "Unemployed/InvalidType", 100000, 3)
-        self.assertIn("Invalid employment category", res["Status"])
-
-    def test_exception_handling(self):
-        """Ensures application safely catches and raises clear execution type issues."""
-        with self.assertRaises(TypeError):
-            # Age passed incorrectly as string instead of Int
-            calculate_loan_eligibility("C12", "Thirty-Five", 60000, 0, 750, "Salaried", 100000, 3)
-
-
-if __name__ == "__main__":
-    unittest.main()
-
+    private static void testExceptionHandling() {
+        System.out.print("Test 10: General System Exception Safety -> ");
+        try {
+            // Passing a bad structure to see if system fails gracefully throwing predictable errors
+            new LoanProcessingSystem("C14", -5, -200, -10, 1200, "Unknown", -500, -6);
+            System.out.println("FAILED (System did not trap multi-layered input anomalies)");
+        } catch (IllegalArgumentException e) {
+            System.out.println("PASSED (System contained runtime exceptions cleanly)");
+        }
+    }
+}
